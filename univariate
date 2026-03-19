@@ -1,0 +1,42 @@
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as mlt
+import numpy as np
+
+# 1. Load Data
+df = pd.read_csv(r"C:\Users\sthut\Downloads\HarryPotterData\harry_potter_master_data.csv")
+
+# 2. Preview
+print(df.tail())
+
+# 3. Countplot (Seaborn)
+mlt.figure()
+sns.countplot(x=df['entity_type'])
+mlt.title("Seaborn Countplot")
+mlt.show()
+
+# 4. Bar Chart (Pandas)
+mlt.figure()
+df['entity_type'].value_counts().plot(kind='bar')
+mlt.title("Pandas Bar Chart")
+mlt.show()
+
+# 5. Pie Chart (Pandas)
+mlt.figure()
+df['entity_type'].value_counts().plot(kind='pie', autopct='%.2f')
+mlt.title("Pandas Pie Chart")
+mlt.show()
+
+# 6. Boxplot (Handled for Categorical Data)
+mlt.figure()
+# We convert categories to codes so the boxplot has numbers to calculate
+sns.boxplot(x=df['entity_type'].astype('category').cat.codes)
+mlt.title("Boxplot of Entity Categories (Encoded)")
+mlt.xlabel("Category Code (0:Books, 1:Characters, etc.)")
+mlt.show()
+
+# 7. Histogram (Matplotlib)
+mlt.figure()
+mlt.hist(df['entity_type'], bins=5)
+mlt.title("Matplotlib Histogram")
+mlt.show()
