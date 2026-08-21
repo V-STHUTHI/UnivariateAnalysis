@@ -4,7 +4,10 @@ import matplotlib.pyplot as mlt
 import numpy as np
 
 # 1. Load Data
-df = pd.read_csv(r"C:\Users\sthut\Downloads\HarryPotterData\harry_potter_master_data.csv")
+import os
+base_dir = os.path.dirname(os.path.abspath(__file__))
+df_path = os.path.join(base_dir, "harry_potter_master_data.csv")
+df = pd.read_csv(df_path)
 
 # 2. Preview
 print(df.tail())
