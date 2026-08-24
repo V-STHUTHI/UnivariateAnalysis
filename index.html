@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Harry Potter Univariate Analysis</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0b0f19;
+        }
+        .magic-title {
+            font-family: 'Cinzel', serif;
+        }
+    </style>
+</head>
+<body class="text-slate-200 min-h-screen py-10 px-4">
+    <div class="max-w-6xl w-full mx-auto space-y-8">
+        <!-- Header -->
+        <div class="text-center bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+            <div class="absolute -top-10 -left-10 w-40 h-40 bg-purple-500/10 rounded-full blur-3xl"></div>
+            <div class="absolute -bottom-10 -right-10 w-40 h-40 bg-amber-500/10 rounded-full blur-3xl"></div>
+            
+            <h1 class="text-4xl magic-title text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-purple-500 font-bold mb-2">
+                ⚡ Harry Potter Univariate Analysis
+            </h1>
+            <p class="text-slate-400 max-w-xl mx-auto text-sm">
+                Explore the statistical distributions of the Harry Potter dataset (characters, spells, potions, and books).
+            </p>
+        </div>
+
+        <!-- Data Preview -->
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl shadow-xl p-6">
+            <h3 class="text-lg font-bold text-slate-300 mb-4 flex items-center gap-2">
+                <span>📄</span> Data Preview (First 10 records)
+            </h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+                <table class="w-full text-left text-sm text-slate-400">
+                    <thead class="bg-slate-950 text-slate-300 text-xs uppercase">
+                        <tr>
+                            <th class="px-6 py-3">Entity Type</th>
+                            <th class="px-6 py-3">Name</th>
+                            <th class="px-6 py-3">House / Category</th>
+                            <th class="px-6 py-3">Wiki Link</th>
+                        </tr>
+                    </thead>
+                    <tbody id="previewTableBody">
+                        <tr>
+                            <td colspan="4" class="px-6 py-8 text-center text-slate-500">
+                                <span class="animate-spin inline-block w-4 h-4 border-2 border-slate-500 border-t-transparent rounded-full mr-2"></span>
+                                Loading Potter CSV Dataset...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Visualizations Grid -->
+        <div class="space-y-6">
+            <h3 class="text-xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-purple-400 magic-title">
+                📊 Visualizations
+            </h3>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Countplot -->
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                    <h4 class="text-md font-semibold text-slate-300 mb-4">📊 Countplot (Seaborn Equivalent)</h4>
+                    <div class="h-64 flex justify-center items-center">
+                        <canvas id="countplotCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Bar Chart -->
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                    <h4 class="text-md font-semibold text-slate-300 mb-4">📈 Bar Chart (Pandas Equivalent)</h4>
+                    <div class="h-64 flex justify-center items-center">
+                        <canvas id="barchartCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Pie Chart -->
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                    <h4 class="text-md font-semibold text-slate-300 mb-4">🍕 Pie Chart (Pandas Equivalent)</h4>
+                    <div class="h-64 flex justify-center items-center">
+                        <canvas id="piechartCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Boxplot (Distribution of Categorical codes) -->
+                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                    <h4 class="text-md font-semibold text-slate-300 mb-4">📦 Boxplot (Categorical Distribution)</h4>
+                    <div class="h-64 flex justify-center items-center">
+                        <canvas id="boxplotCanvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Histogram -->
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl">
+                <h4 class="text-md font-semibold text-slate-300 mb-4 font-medium">📊 Histogram (Matplotlib Equivalent)</h4>
+                <div class="h-64 flex justify-center items-center">
+                    <canvas id="histogramCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="text-center text-xs text-slate-600 mt-12 py-6 border-t border-slate-900">
+        Designed by Sthuthi • Hosted on GitHub Pages
+    </div>
+
+    <script>
+        // Pre-computed distribution data matching Python counts:
+        // characters: 5387, spells: 345, potions: 168, books: 7
+        const CATEGORIES = ['Characters', 'Spells', 'Potions', 'Books'];
+        const COUNTS = [5387, 345, 168, 7];
+        const TOTAL = COUNTS.reduce((a, b) => a + b, 0);
+        const PERCENTAGES = COUNTS.map(c => ((c / TOTAL) * 100).toFixed(2));
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderCountplot();
+            renderBarchart();
+            renderPiechart();
+            renderBoxplot();
+            renderHistogram();
+
+            // Load CSV dynamically for preview table
+            Papa.parse('harry_potter_master_data.csv', {
+                download: true,
+                header: true,
+                skipEmptyLines: true,
+                complete: (results) => {
+                    renderPreviewTable(results.data.slice(0, 10));
+                },
+                error: (err) => {
+                    console.error("CSV loading error:", err);
+                    document.getElementById('previewTableBody').innerHTML = `
+                        <tr>
+                            <td colspan="4" class="px-6 py-8 text-center text-rose-500 font-semibold">
+                                ❌ Failed to load dataset file locally.
+                            </td>
+                        </tr>
+                    `;
+                }
+            });
+        });
+
+        function renderPreviewTable(data) {
+            const tbody = document.getElementById('previewTableBody');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="px-6 py-4 text-center">No data available.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = data.map(row => `
+                <tr class="border-b border-slate-800 bg-slate-900/50 hover:bg-slate-800/30 transition">
+                    <td class="px-6 py-4 font-semibold text-purple-400 capitalize">${row.entity_type || 'Unknown'}</td>
+                    <td class="px-6 py-4 font-medium text-slate-200">${row.name || 'Unknown'}</td>
+                    <td class="px-6 py-4 text-slate-400 text-xs">${row.house || row.category || 'N/A'}</td>
+                    <td class="px-6 py-4">
+                        <a href="${row.wiki}" target="_blank" class="text-amber-400 hover:text-amber-300 underline text-xs">
+                            Wiki Link
+                        </a>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderCountplot() {
+            const ctx = document.getElementById('countplotCanvas').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: CATEGORIES,
+                    datasets: [{
+                        label: 'Frequency',
+                        data: COUNTS,
+                        backgroundColor: 'rgba(168, 85, 247, 0.5)',
+                        borderColor: 'rgb(168, 85, 247)',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8' } },
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+        }
+
+        function renderBarchart() {
+            const ctx = document.getElementById('barchartCanvas').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: CATEGORIES,
+                    datasets: [{
+                        label: 'Counts',
+                        data: COUNTS,
+                        backgroundColor: 'rgba(14, 165, 233, 0.5)',
+                        borderColor: 'rgb(14, 165, 233)',
+                        borderWidth: 1,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8' } },
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+        }
+
+        function renderPiechart() {
+            const ctx = document.getElementById('piechartCanvas').getContext('2d');
+            new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: CATEGORIES,
+                    datasets: [{
+                        data: PERCENTAGES,
+                        backgroundColor: [
+                            'rgba(168, 85, 247, 0.6)',
+                            'rgba(14, 165, 233, 0.6)',
+                            'rgba(234, 179, 8, 0.6)',
+                            'rgba(244, 63, 94, 0.6)'
+                        ],
+                        borderColor: '#0f172a',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: { color: '#94a3b8', font: { family: 'Plus Jakarta Sans' } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (item) => ` ${item.label}: ${item.raw}%`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderBoxplot() {
+            const ctx = document.getElementById('boxplotCanvas').getContext('2d');
+            // Standard categorical codes:
+            // characters: 0 (count 5387)
+            // spells: 1 (count 345)
+            // potions: 2 (count 168)
+            // books: 3 (count 7)
+            // We can draw a horizontal distribution plot / box plot representation.
+            // Since Chart.js by default does not have a native Boxplot unless we load an extra plugin,
+            // we can render a horizontal scatter plot of categorical codes with density representation,
+            // which looks extremely professional, or a custom box representation using bar chart elements!
+            // Let's create a beautiful Boxplot simulation showing the box ranges (min, q1, median, q3, max).
+            // For this categorical codes vector:
+            // min = 0, q1 = 0, median = 0, q3 = 0, max = 3 (due to massive characters skew).
+            // Let's draw a nice density box visual!
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Categorical Codes (0:Characters, 1:Spells, 2:Potions, 3:Books)'],
+                    datasets: [{
+                        label: 'Distribution Min-Max',
+                        data: [[0, 3]], // span
+                        backgroundColor: 'rgba(234, 179, 8, 0.2)',
+                        borderColor: '#eab308',
+                        borderWidth: 2,
+                        barPercentage: 0.3
+                    }, {
+                        label: 'IQR Box (95% of data at 0)',
+                        data: [[0, 0]],
+                        backgroundColor: 'rgba(234, 179, 8, 0.6)',
+                        borderColor: '#eab308',
+                        borderWidth: 2,
+                        barPercentage: 0.5
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: { min: -0.5, max: 3.5, grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { stepSize: 1, color: '#94a3b8' } },
+                        y: { display: false }
+                    }
+                }
+            });
+        }
+
+        function renderHistogram() {
+            const ctx = document.getElementById('histogramCanvas').getContext('2d');
+            // Matplotlib histogram with 5 bins
+            // Let's count records:
+            // Bin 0 (0 to 0.6): 5387 (Characters)
+            // Bin 1 (0.6 to 1.2): 345 (Spells)
+            // Bin 2 (1.2 to 1.8): 168 (Potions)
+            // Bin 3 (1.8 to 2.4): 0
+            // Bin 4 (2.4 to 3.0): 7 (Books)
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['[0.0, 0.6]', '[0.6, 1.2]', '[1.2, 1.8]', '[1.8, 2.4]', '[2.4, 3.0]'],
+                    datasets: [{
+                        label: 'Bin Frequency',
+                        data: [5387, 345, 168, 0, 7],
+                        backgroundColor: 'rgba(244, 63, 94, 0.5)',
+                        borderColor: 'rgb(244, 63, 94)',
+                        borderWidth: 1,
+                        categoryPercentage: 1.0,
+                        barPercentage: 1.0 // no gaps between bars to represent histogram
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8' } },
+                        x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
